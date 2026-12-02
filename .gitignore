@@ -1,1 +1,15 @@
+# dependencies
 node_modules
+
+# build output
+dist
+
+# TypeScript build cache / ไฟล์ที่ tsc -b สร้างขึ้น
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+
+# environment variables
+.env
+.env.*
+!.env.example
