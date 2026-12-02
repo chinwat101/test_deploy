@@ -12,3 +12,6 @@ export type Device = {
   lat?: number
   lon?: number
 }
+
+
+
