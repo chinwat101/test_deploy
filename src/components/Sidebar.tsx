@@ -1,39 +1,49 @@
 import { clsx } from 'clsx'
 import logo from '../assets/images.png'
+import Icon, { type IconName } from './Icon'
 
-const NavItem = ({ label, active, onClick }: { label: string; active?: boolean; onClick?: () => void }) => (
-  <div
-    onClick={onClick}
-    className={clsx('flex items-center gap-3 px-4 py-2 rounded-lg cursor-pointer', active ? 'bg-gray-100 font-medium' : 'hover:bg-gray-50')}
-  >
-    <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-gray-200">⋯</span>
-    <span className="text-sm">{label}</span>
-  </div>
-)
+export type PageKey = 'dashboard' | 'map' | 'history' | 'overview' | 'register'
+type Key = PageKey
 
 type Props = {
-  activeKey: 'dashboard' | 'map' | 'history' | 'overview' | 'register'
-  onSelect: (key: 'dashboard' | 'map' | 'history' | 'overview' | 'register') => void
+  activeKey: Key
+  onSelect: (key: Key) => void
 }
 
+const items: { key: Key; label: string; icon: IconName }[] = [
+  { key: 'dashboard', label: 'Home', icon: 'home' },
+  { key: 'map', label: 'Map', icon: 'map' },
+  { key: 'history', label: 'History', icon: 'history' },
+  { key: 'overview', label: 'Overview', icon: 'user' }
+]
+
 export default function Sidebar({ activeKey, onSelect }: Props) {
-  const items: { key: Props['activeKey']; label: string }[] = [
-    { key: 'dashboard', label: 'Home' },
-    { key: 'map', label: 'Map' },
-    { key: 'history', label: 'History' },
-    { key: 'overview', label: 'Overview' }
-  ]
   return (
-    <aside className="w-56 border-r h-screen sticky top-0 p-4 space-y-4 bg-white">
-      <div className="flex items-center justify-center px-2 h-20">
-        <img src={logo} alt="Logo" className="h-24 w-32  object-contain" />
-       
+    <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col gap-4 border-r border-line bg-card p-3 lg:w-56 lg:p-4">
+      <div className="flex h-14 items-center justify-center lg:h-16">
+        <img src={logo} alt="Logo" className="h-10 w-12 object-contain lg:h-14 lg:w-28" />
       </div>
-      <div className="text-xs text-gray-400 uppercase px-2">Main Menu</div>
+      <div className="hidden px-2 text-[12px] text-muted lg:block">Main menu</div>
       <nav className="space-y-1">
-        {items.map((item) => (
-          <NavItem key={item.key} label={item.label} active={activeKey === item.key} onClick={() => onSelect(item.key)} />
-        ))}
+        {items.map((item) => {
+          const active = activeKey === item.key
+          return (
+            <button
+              key={item.key}
+              title={item.label}
+              onClick={() => onSelect(item.key)}
+              className={clsx(
+                'flex h-9 w-full items-center justify-center gap-3 rounded-lg px-3 text-left lg:justify-start',
+                active ? 'bg-accent/[.08] font-medium text-ink ring-1 ring-accent/20' : 'text-ink-2 hover:bg-soft'
+              )}
+            >
+              <span className={active ? 'text-accent' : 'text-muted'}>
+                <Icon name={item.icon} />
+              </span>
+              <span className="hidden lg:inline">{item.label}</span>
+            </button>
+          )
+        })}
       </nav>
     </aside>
   )

@@ -11,7 +11,16 @@ export type Device = {
   lastSeen?: number
   lat?: number
   lon?: number
+  /** User who owns the sensor (store/users.ts). */
+  ownerId?: string
 }
 
-
-
+export type User = {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  role: 'admin' | 'farmer'
+  joinedAt: number
+  lastActiveAt?: number
+}

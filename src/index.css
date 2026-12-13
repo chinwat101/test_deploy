@@ -2,10 +2,99 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root {
+/* Colour tokens: RGB channels so Tailwind can add alpha (bg-accent/10). */
+:root {
+  --c-page: 248 248 246;
+  --c-card: 255 255 255;
+  --c-soft: 241 241 239;
+  --c-side: 243 243 241;
+  --c-ink: 23 23 26;
+  --c-ink-2: 72 72 77;
+  --c-muted: 102 102 109;
+  --c-line: 234 234 232;
+  --c-line-strong: 214 214 212;
+  --c-accent: 62 99 221;
+  --c-warn: 201 138 0;
+  --c-warn-ink: 138 90 0;
+  --c-down: 210 63 69;
+  --c-up: 15 127 87;
+  --c-live: 18 161 80;
+  --c-tip: 31 37 48;
+}
+
+/* Dark values. Pinned with data-theme="dark" only. Every page uses tokens now, so this can switch to
+   prefers-color-scheme once dark mode has been checked on screenshots (note.md). */
+:root[data-theme='dark'] {
+  --c-page: 11 11 13;
+  --c-card: 20 20 23;
+  --c-soft: 28 28 32;
+  --c-side: 16 16 19;
+  --c-ink: 243 243 245;
+  --c-ink-2: 196 196 202;
+  --c-muted: 140 140 149;
+  --c-line: 38 38 42;
+  --c-line-strong: 58 58 63;
+  --c-accent: 123 150 255;
+  --c-warn: 246 177 0;
+  --c-warn-ink: 246 177 0;
+  --c-down: 255 107 112;
+  --c-up: 52 196 139;
+  --c-live: 52 196 139;
+  --c-tip: 42 53 72;
+}
+
+html,
+body,
+#root {
   height: 100%;
 }
 
+body {
+  @apply bg-page text-ink antialiased;
+  font-size: 14px;
+}
+
 .card {
-  @apply bg-white rounded-xl shadow-card;
+  @apply bg-card rounded-xl border border-line shadow-card;
+}
+
+/* Leaflet: inherit the app font, dark tooltip with one big value. */
+.leaflet-container {
+  font: inherit;
+}
+.leaflet-tooltip.map-tip {
+  background: rgb(var(--c-tip));
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.3);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.leaflet-tooltip-top.map-tip::before {
+  border-top-color: rgb(var(--c-tip));
+}
+.map-tip .tip-name {
+  color: rgb(255 255 255 / 0.7);
+}
+.map-tip .tip-val {
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.map-tip .tip-val span,
+.map-tip .tip-sub {
+  color: rgb(255 255 255 / 0.6);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

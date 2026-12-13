@@ -1,185 +1,151 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+/*
+ * Add sensor: pick a spot on the map, fill the owner details, save.
+ * One screen, no steps: the map stays live, so clicking elsewhere moves the pin.
+ * Layout: phone = full-screen sheet (map on top, form below, footer pinned);
+ *         md+    = dialog with the map left and the form right.
+ */
+import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import Icon from './Icon'
+import Field, { inputCls } from './Field'
+import { tokenColor } from '../lib/sensors'
 
 type Props = {
   open: boolean
   onClose: () => void
-  onSave: (payload: {
-    deviceName: string
-    ownerName: string
-    ownerLastName: string
-    lat: number
-    lon: number
-  }) => void
+  onSave: (payload: { deviceName: string; ownerName: string; ownerLastName: string; lat: number; lon: number }) => void
 }
 
-type Step = 'pin' | 'form'
-
 export default function AddSensorModal({ open, onClose, onSave }: Props) {
-  const mapRef = useRef<HTMLDivElement | null>(null)
-  const mapInstance = useRef<L.Map | null>(null)
-  const markerRef = useRef<L.Marker | null>(null)
-  const [step, setStep] = useState<Step>('pin')
-  const [latLng, setLatLng] = useState<L.LatLng | null>(null)
+  const mapEl = useRef<HTMLDivElement | null>(null)
+  const [pos, setPos] = useState<{ lat: number; lon: number } | null>(null)
   const [ownerName, setOwnerName] = useState('')
   const [ownerLastName, setOwnerLastName] = useState('')
   const [deviceName, setDeviceName] = useState('')
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
 
+  // Map lives exactly as long as the dialog is open.
   useEffect(() => {
-    if (!open) return
-    if (mapInstance.current || !mapRef.current) return
-    const map = L.map(mapRef.current, {
-      center: [13.736, 100.523],
-      zoom: 11,
-      zoomControl: true
+    if (!open || !mapEl.current) return
+    const el = mapEl.current
+    const map = L.map(el, { center: [13.736, 100.523], zoom: 11, zoomControl: true })
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map)
+    // circleMarker: no image assets, so nothing can fail to load under Vite.
+    let marker: L.CircleMarker | null = null
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng
+      if (!marker) {
+        marker = L.circleMarker(e.latlng, {
+          radius: 9,
+          color: '#ffffff',
+          weight: 3,
+          fillColor: tokenColor('accent'),
+          fillOpacity: 1
+        }).addTo(map)
+      } else marker.setLatLng(e.latlng)
+      setPos({ lat, lon: lng })
     })
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap'
-    }).addTo(map)
-    map.whenReady(() => {
-      map.invalidateSize()
-      setTimeout(() => map.invalidateSize(), 200)
-    })
-    map.on('click', (e) => {
-      const next = e.latlng
-      setLatLng(next)
-      if (!markerRef.current) {
-        markerRef.current = L.marker(next).addTo(map)
-      } else {
-        markerRef.current.setLatLng(next)
-      }
-      setStep('form')
-      map.panTo(next)
-      requestAnimationFrame(() => map.invalidateSize())
-    })
-    mapInstance.current = map
-  }, [open])
-
-  useEffect(() => {
-    if (!open || !mapRef.current) return
-    const el = mapRef.current
-    const ro = new ResizeObserver(() => {
-      mapInstance.current?.invalidateSize()
-    })
+    const ro = new ResizeObserver(() => map.invalidateSize())
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => {
+      ro.disconnect()
+      map.remove()
+    }
   }, [open])
 
+  // Reset the form on close; Esc closes; lock page scroll while open.
   useEffect(() => {
     if (!open) {
-      if (mapInstance.current) {
-        mapInstance.current.remove()
-        mapInstance.current = null
-      }
-      setStep('pin')
-      setLatLng(null)
-      if (markerRef.current) {
-        markerRef.current.remove()
-        markerRef.current = null
-      }
+      setPos(null)
       setOwnerName('')
       setOwnerLastName('')
       setDeviceName('')
+      return
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current()
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
     }
   }, [open])
-
-  useEffect(() => {
-    if (open && mapInstance.current) {
-      requestAnimationFrame(() => mapInstance.current?.invalidateSize())
-      setTimeout(() => mapInstance.current?.invalidateSize(), 200)
-      setTimeout(() => mapInstance.current?.invalidateSize(), 600)
-    }
-  }, [open, step])
-
-  const coords = useMemo(() => {
-    if (!latLng) return { x: '', y: '' }
-    return { x: latLng.lng.toFixed(6), y: latLng.lat.toFixed(6) }
-  }, [latLng])
 
   if (!open) return null
 
   const handleSave = () => {
-    if (!latLng) return
-    onSave({
-      deviceName,
-      ownerName,
-      ownerLastName,
-      lat: latLng.lat,
-      lon: latLng.lng
-    })
+    if (!pos) return
+    onSave({ deviceName: deviceName.trim(), ownerName: ownerName.trim(), ownerLastName: ownerLastName.trim(), lat: pos.lat, lon: pos.lon })
     onClose()
   }
 
-  const isForm = step === 'form'
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4">
-      <div className="w-full max-w-3xl bg-white rounded-xl shadow-card overflow-hidden">
-        <div className="flex items-center justify-between px-5 h-14 border-b">
-          <div className="text-sm font-semibold">
-            {step === 'pin' ? 'ปักหมุดตำแหน่งเซนเซอร์' : 'กรอกข้อมูลเซนเซอร์'}
+    <div
+      className="fixed inset-0 z-[1000] flex items-stretch justify-center bg-black/40 sm:items-center sm:p-6"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-sensor-title"
+        className="flex h-[100dvh] w-full flex-col overflow-hidden bg-card sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:max-w-5xl sm:rounded-xl sm:shadow-pop"
+      >
+        <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line px-4 sm:px-5">
+          <div id="add-sensor-title" className="font-medium">
+            เพิ่มเซนเซอร์
           </div>
-          <button className="h-9 px-4 rounded-lg border" onClick={onClose}>
-            ปิด
+          <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-soft" aria-label="ปิด">
+            <Icon name="x" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
-          {!isForm && <div className="text-sm text-gray-600">คลิกบนแผนที่เพื่อปักหมุด</div>}
-          <div className="h-[420px] rounded-xl overflow-hidden border">
-            <div ref={mapRef} className={`h-full w-full ${isForm ? 'pointer-events-none' : ''}`} />
-          </div>
-          {isForm && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <div className="text-xs text-gray-500 mb-1">ชื่อรหัสอุปกรณ์</div>
-                  <input
-                    className="w-full h-11 px-3 rounded-lg border bg-gray-50"
-                    value={deviceName}
-                    onChange={(e) => setDeviceName(e.target.value)}
-                    placeholder="ระบบจะกำหนดให้ภายหลัง"
-                  />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 mb-1">ชื่อ</div>
-                  <input
-                    className="w-full h-11 px-3 rounded-lg border"
-                    value={ownerName}
-                    onChange={(e) => setOwnerName(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 mb-1">นามสกุล</div>
-                  <input
-                    className="w-full h-11 px-3 rounded-lg border"
-                    value={ownerLastName}
-                    onChange={(e) => setOwnerLastName(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 mb-1">แกน X</div>
-                  <input className="w-full h-11 px-3 rounded-lg border bg-gray-50" value={coords.x} readOnly />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 mb-1">แกน Y</div>
-                  <input className="w-full h-11 px-3 rounded-lg border bg-gray-50" value={coords.y} readOnly />
-                </div>
-              </div>
-              <div className="flex items-center justify-between pt-2">
-                <button className="h-10 px-4 rounded-lg border" onClick={() => setStep('pin')}>
-                  กลับไปปักหมุด
-                </button>
-                <button
-                  className="h-10 px-5 rounded-lg bg-brand-500 text-white disabled:opacity-60"
-                  onClick={handleSave}
-                  disabled={!latLng}
-                >
-                  บันทึก
-                </button>
-              </div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+          <div className="relative h-[42dvh] min-h-[240px] shrink-0 md:h-auto md:min-h-[480px] md:flex-1">
+            <div ref={mapEl} className="absolute inset-0" />
+            <div className="pointer-events-none absolute left-1/2 top-3 z-[500] -translate-x-1/2 whitespace-nowrap rounded-full bg-tip/90 px-3 py-1.5 text-[12px] text-white shadow-pop">
+              {pos ? 'คลิกจุดอื่นเพื่อย้ายหมุด' : 'คลิกบนแผนที่เพื่อปักหมุด'}
             </div>
-          )}
+          </div>
+
+          <div className="space-y-4 border-line p-4 sm:p-5 md:w-[340px] md:shrink-0 md:overflow-y-auto md:border-l">
+            <Field label="ตำแหน่ง">
+              <div
+                className={`flex h-10 items-center gap-2 rounded-lg px-3 tabular-nums ${pos ? 'bg-accent/[.06] text-ink ring-1 ring-accent/20' : 'bg-soft text-muted'}`}
+              >
+                <span className={pos ? 'text-accent' : ''}>
+                  <Icon name="pin" />
+                </span>
+                {pos ? `${pos.lat.toFixed(6)}, ${pos.lon.toFixed(6)}` : 'ยังไม่ได้ปักหมุด'}
+              </div>
+            </Field>
+            <Field label="ชื่ออุปกรณ์" hint="ไม่บังคับ">
+              <input className={inputCls} value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder="ระบบจะตั้งให้ถ้าเว้นว่าง" />
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+              <Field label="ชื่อเจ้าของ">
+                <input className={inputCls} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} autoComplete="given-name" />
+              </Field>
+              <Field label="นามสกุล">
+                <input className={inputCls} value={ownerLastName} onChange={(e) => setOwnerLastName(e.target.value)} autoComplete="family-name" />
+              </Field>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line bg-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+          <button onClick={onClose} className="h-10 rounded-lg px-4 text-ink-2 hover:bg-soft">
+            ยกเลิก
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={!pos}
+            className="h-10 rounded-lg bg-accent px-5 font-medium text-white hover:bg-accent/90 disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-muted"
+          >
+            บันทึก
+          </button>
         </div>
       </div>
     </div>

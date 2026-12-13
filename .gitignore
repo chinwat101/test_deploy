@@ -13,3 +13,7 @@ vite.config.d.ts
 .env
 .env.*
 !.env.example
+
+# markdown: commit เฉพาะ README
+*.md
+!README.md
