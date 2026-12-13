@@ -21,14 +21,12 @@
 | กราฟ | D3.js (ใช้ scale/line ของ D3 แล้ววาดเป็น JSX), SVG เขียนเอง (หน้า History) |
 | รับข้อมูลเรียลไทม์ | `mqtt` (เตรียมไว้ ยังไม่ได้ใช้) |
 
-> `@visx/xychart` อยู่ใน `dependencies` แต่ไม่มีโค้ดส่วนไหน import ใช้
-
 ---
 
 ## วิธีการรัน
 
 ### สิ่งที่ต้องมี
-- **Node.js 18 ขึ้นไป** (ทดสอบกับ v24) และ npm
+- **Node.js 20 ขึ้นไป** (แนะนำ v24 ตาม `.nvmrc`) และ npm
 
 ### ขั้นตอน
 
@@ -56,8 +54,10 @@ npm run preview
 
 **หมายเหตุ**
 - ต้องต่ออินเทอร์เน็ต เพราะแผนที่ดึง tile จาก `tile.openstreetmap.org` และฟอนต์จาก Google Fonts
-- ไฟล์ `.env` มีแค่ `VITE_APP_ENV` ซึ่งยังไม่ถูกอ่านในโค้ด ไม่ต้องตั้งค่าอะไรเพิ่ม
-- `dist/`, `*.tsbuildinfo` และ `.env` อยู่ใน `.gitignore` ไม่ถูก commit
+- ตัวแปร env ดูได้ใน `.env.example` ตอนนี้มีตัวเดียวคือ `VITE_DATA_SOURCE` (`mock` = ข้อมูลจำลอง, `live` = รอต่อ backend) ถ้าไม่ตั้งจะใช้ `mock` จึงรันได้โดยไม่ต้องมี `.env`
+- ห้ามใส่ค่าลับในตัวแปร `VITE_*` เพราะทุกตัวถูกฝังลงใน JS ที่ใครก็อ่านได้
+- `dist/`, `*.tsbuildinfo`, `.env` และไฟล์ `.md` ทุกไฟล์ยกเว้น `README.md` อยู่ใน `.gitignore` ไม่ถูก commit
+- CI (`.github/workflows/ci.yml`) รัน `npm ci` → ตรวจ type → `npm run build` ทุกครั้งที่ push หรือเปิด PR เข้า `main`
 
 ---
 
@@ -65,22 +65,24 @@ npm run preview
 
 ```
 test/
-├── index.html               # HTML หลัก + โหลดฟอนต์ IBM Plex Sans Thai
+├── index.html               # HTML หลัก: ชื่อแท็บ, description, favicon, โหลดฟอนต์ IBM Plex Sans Thai
+├── public/
+│   └── favicon.svg          # ไอคอนแท็บ (คัดลอกไป dist/ ตามเดิม)
+├── .env.example             # รายชื่อตัวแปร env (ไม่มีค่าลับ)
+├── .nvmrc                   # เวอร์ชัน Node ที่ใช้ (CI และ host อ่านไฟล์นี้)
+├── .github/workflows/ci.yml # CI: ตรวจ type + build
 ├── package.json             # dependencies และ scripts
 ├── vite.config.ts           # ตั้งค่า Vite (plugin React, port 5173)
 ├── tailwind.config.js       # map ชื่อสี (page, card, ink, accent, warn, ...) → ตัวแปร CSS
 ├── postcss.config.js
 ├── tsconfig.json            # strict mode, alias @/* → src/* (ยังไม่ได้ใช้ alias นี้)
 ├── tsconfig.node.json       # tsconfig สำหรับ vite.config.ts
-├── CLAUDE.md                # คู่มือโปรเจคสำหรับ Claude Code (กติกา, จุดที่ต้องระวัง)
-├── note.md                  # บันทึกงานแต่ละ session + งานที่ค้าง
-├── plan.md                  # แผน deploy frontend (เดโม → ใช้งานจริง)
-├── docs/                    # เอกสารรีวิวก่อนหน้า
+├── CLAUDE.md, note.md, plan.md, docs/  # เอกสารทำงาน อยู่บนเครื่องเท่านั้น ไม่อยู่ใน git
 ├── scripts/
 │   └── ui-flow.mjs          # สคริปต์ทดสอบ: เปิดหน้าต่าง Add sensor → ปักหมุด → บันทึก + ถ่ายภาพ
 └── src/
     ├── main.tsx             # Entry point: render <App/> ลงใน #root
-    ├── App.tsx              # สลับหน้าด้วย useState (ไม่มี router) + เริ่ม mock ครั้งเดียวให้ทุกหน้าใช้ร่วมกัน
+    ├── App.tsx              # สลับหน้าด้วย useState (ไม่มี router) + เริ่ม mock ครั้งเดียวให้ทุกหน้าใช้ร่วมกัน (เมื่อ VITE_DATA_SOURCE ไม่ใช่ live)
     ├── index.css            # ตัวแปรสี light/dark, คลาส .card, สไตล์ tooltip ของ Leaflet
     ├── mock.ts              # ข้อมูลจำลอง 3 เซนเซอร์ (ปกติ / เกิน limit / ออฟไลน์) ย้อนหลัง 24 ชม.
     ├── types/
@@ -96,8 +98,7 @@ test/
     │   ├── mqtt.ts          # startMqtt / stopMqtt (ยังไม่ถูกเรียกใช้)
     │   └── api.ts           # fetchTelemetry → GET /api/telemetry (ยังไม่ถูกเรียกใช้)
     ├── assets/
-    │   ├── images.png       # โลโก้ (Sidebar, หน้า Register)
-    │   └── logo.svg         # ยังไม่ได้ใช้
+    │   └── images.png       # โลโก้ (Sidebar, หน้า Register)
     ├── components/
     │   ├── Sidebar.tsx      # เมนูซ้ายพร้อมไอคอน (จอ < 1024 px เหลือแต่ไอคอน)
     │   ├── TopBar.tsx       # แถบบน: breadcrumb + ปุ่มตั้งค่า + วงกลมตัวอักษรผู้ใช้
@@ -268,6 +269,5 @@ state ที่ต้องใช้ข้ามหน้า (เซนเซอ
 - **โหมดมืด**: ทุกหน้าใช้ตัวแปรสีแล้ว แต่ยังเปิดเฉพาะเมื่อตั้ง `data-theme="dark"` (ยังไม่ได้เปลี่ยนไปใช้ `prefers-color-scheme` และยังไม่ได้ตรวจภาพโหมดมืด)
 - **`SALINITY_LIMIT` = 60 PSU เป็นค่าชั่วคราว**
 - **ไม่มี router**: URL ไม่เปลี่ยนตามหน้า
-- `@visx/xychart` และ `assets/logo.svg` ไม่ได้ใช้
 
-ดูรายละเอียดและประวัติการแก้ไขแต่ละรอบใน [`note.md`](note.md)
+ประวัติการแก้ไขแต่ละรอบอยู่ใน `note.md` บนเครื่องของผู้พัฒนา (ไม่อยู่ใน git)

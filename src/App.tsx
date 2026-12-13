@@ -7,10 +7,14 @@ import RegisterPage from './pages/RegisterPage'
 import type { PageKey } from './components/Sidebar'
 import { startMock } from './mock'
 
+// Anything but 'live' (including unset) means mock, so a fresh clone runs without a .env.
+const DATA_SOURCE = import.meta.env.VITE_DATA_SOURCE === 'live' ? 'live' : 'mock'
+
 export default function App() {
   const [page, setPage] = useState<PageKey>('dashboard')
   // One data feed for the whole app, so every page sees the same sensors and history.
-  useEffect(() => startMock(), [])
+  // 'live' leaves the store empty until the backend feed exists (plan.md, phase 4).
+  useEffect(() => (DATA_SOURCE === 'mock' ? startMock() : undefined), [])
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [page])

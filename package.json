@@ -3,13 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@visx/xychart": "^3.3.0",
     "clsx": "^2.1.1",
     "d3": "^7.9.0",
     "leaflet": "^1.9.4",
